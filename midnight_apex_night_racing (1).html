@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Midnight Apex — Night Racing</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030711;color:#fff;font-family:system-ui,Arial}canvas{display:block;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 8px #000}
+#top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start}
+.panel{background:#06101dcc;border:1px solid #78cfff55;border-radius:12px;padding:9px 13px;backdrop-filter:blur(8px)}
+#speed{font-size:28px;font-weight:800;letter-spacing:1px}small{color:#9ccce5}
+#center{position:absolute;top:15%;width:100%;text-align:center;color:#c9efff;font-size:12px;letter-spacing:4px}
+#bottom{position:absolute;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px}
+.controls{display:flex;gap:12px;pointer-events:auto}
+.ctrl{width:70px;height:70px;border-radius:50%;border:1px solid #b7eaff88;background:#071b2bbb;color:white;font-size:25px;font-weight:700;touch-action:none;box-shadow:0 0 22px #28baff22}
+.ctrl:active{background:#1676aacc}
+#pedals{display:flex;gap:10px;pointer-events:auto}.pedal{width:68px;height:88px;border-radius:15px;border:1px solid #b7eaff88;background:#071b2bbb;color:#fff;font-weight:700;touch-action:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(120deg,#020713ee,#071b2dcc);z-index:5}
+#card{max-width:440px;margin:20px;padding:28px;border:1px solid #75d7ff66;border-radius:22px;background:#071322eF;box-shadow:0 0 60px #00aaff22;text-align:center}
+h1{font-size:34px;letter-spacing:2px;margin:0 0 4px}#card p{color:#a9c6d9;line-height:1.5}
+#go{background:linear-gradient(90deg,#00b9ff,#276cff);border:0;border-radius:12px;color:white;font-weight:800;padding:14px 30px;font-size:16px}
+#hint{font-size:11px;color:#86a9bf;margin-top:14px}
+#quality{position:absolute;right:14px;top:88px;pointer-events:auto;background:#071b2bbb;color:#c9efff;border:1px solid #75d7ff66;border-radius:8px;padding:7px}
+</style>
+</head>
+<body>
+<div id="start"><div id="card"><div style="color:#59d7ff;letter-spacing:5px;font-size:11px">NEON COAST • AFTER DARK</div><h1>MIDNIGHT APEX</h1><p>Push through the rain-soaked night. Dodge traffic, hold the racing line and chase your best distance.</p><button id="go">START ENGINE</button><div id="hint">Mobile: left/right to steer · hold ACCELERATE · BRAKE to slow down<br>Desktop: A / D or ← / → · W / ↑ · S / ↓</div></div></div>
+<div id="hud"><div id="top"><div class="panel"><small>DISTANCE</small><div id="distance">0.00 km</div></div><div class="panel" style="text-align:right"><small>SPEED</small><div id="speed">000 <small>KM/H</small></div></div></div><div id="center">MIDNIGHT COAST RUN</div><button id="quality">QUALITY: HIGH</button><div id="bottom"><div class="controls"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div id="pedals"><button class="pedal" id="brake">BRAKE</button><button class="pedal" id="gas">ACCEL<br>▲</button></div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js';
+import { SSAOPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/SSAOPass.js';
+import { SSRPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/SSRPass.js';
+import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js';
+import { RGBELoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
+import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
+
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030916); scene.fog=new THREE.FogExp2(0x071321,0.012);
+const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,260); camera.position.set(0,4.5,9.5);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15; renderer.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(renderer.domElement);
+const pmrem=new THREE.PMREMGenerator(renderer); scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
+new RGBELoader().setDataType(THREE.HalfFloatType).load('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_06_puresky_1k.hdr',tex=>{const env=pmrem.fromEquirectangular(tex).texture;scene.environment=env;tex.dispose();},undefined,()=>{});
+scene.add(new THREE.HemisphereLight(0x91cfff,0x101323,1.15));
+const moon=new THREE.DirectionalLight(0x8dbbff,2.0);moon.position.set(-8,15,4);scene.add(moon);
+const mat=(color,rough=.5,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+function canvasTex(draw,w=256,h=256){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;}
+const asphaltMap=canvasTex((c,w,h)=>{c.fillStyle='#242b35';c.fillRect(0,0,w,h);for(let i=0;i<4500;i++){let v=70+Math.random()*55;c.fillStyle=`rgba(${v},${v+4},${v+9},${Math.random()*.22})`;c.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2);}});
+const roughMap=canvasTex((c,w,h)=>{c.fillStyle='#aaa';c.fillRect(0,0,w,h);for(let i=0;i<1500;i++){let v=Math.random()*180+50;c.fillStyle=`rgb(${v},${v},${v})`;c.fillRect(Math.random()*w,Math.random()*h,3,3);}});
+const normalMap=canvasTex((c,w,h)=>{c.fillStyle='rgb(128,128,255)';c.fillRect(0,0,w,h);for(let i=0;i<800;i++){c.fillStyle=`rgb(${110+Math.random()*36},${110+Math.random()*36},255)`;c.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+const roadMat=new THREE.MeshPhysicalMaterial({color:0xffffff,map:asphaltMap,normalMap,normalScale:new THREE.Vector2(.35,.35),roughness:.27,roughnessMap:roughMap,metalness:.18,clearcoat:.9,clearcoatRoughness:.12});
+const road=new THREE.Mesh(new THREE.PlaneGeometry(15,260),roadMat);road.rotation.x=-Math.PI/2;road.position.z=-105;scene.add(road);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,300),mat(0x07111c,.95));ground.rotation.x=-Math.PI/2;ground.position.set(0,-.08,-105);scene.add(ground);
+const lineMat=new THREE.MeshBasicMaterial({color:0xe5f8ff});
+for(let z=12;z>-230;z-=12){for(let x of [-2.5,2.5]){const l=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,5),lineMat);l.position.set(x,.025,z);scene.add(l);}}
+const edgeMat=new THREE.MeshStandardMaterial({color:0x18364b,metalness:.65,roughness:.3,emissive:0x05243b,emissiveIntensity:1.3});
+for(let x of [-7.5,7.5]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.55,260),edgeMat);rail.position.set(x,.32,-105);scene.add(rail);}
+function glow(color,intensity){return new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:intensity,roughness:.25});}
+const lampMat=glow(0x29baff,3), redMat=glow(0xff174f,3);
+for(let z=8;z>-230;z-=22){for(let x of [-9,9]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,5,8),mat(0x263b50,.5,.7));pole.position.set(x,2.5,z);scene.add(pole);const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.1,.12,.25),lampMat);lamp.position.set(x+(x<0?.5:-.5),5,z);scene.add(lamp);const light=new THREE.PointLight(0x27aaff,18,19,2);light.position.set(x,4.7,z);scene.add(light);}}
+function makeCar(color=0x00aaff){
+ const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.55,3.6),new THREE.MeshPhysicalMaterial({color,metalness:.72,roughness:.22,clearcoat:1,clearcoatRoughness:.08}));body.position.y=.65;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.45,.62,1.65),new THREE.MeshPhysicalMaterial({color:0x071523,metalness:.4,roughness:.12,clearcoat:1}));cabin.position.set(0,1.15,-.25);g.add(cabin);
+ const glass=new THREE.Mesh(new THREE.BoxGeometry(1.3,.45,.08),new THREE.MeshPhysicalMaterial({color:0x68cfff,metalness:.25,roughness:.08,transparent:true,opacity:.4,clearcoat:1}));glass.position.set(0,1.18,.59);g.add(glass);
+ const wheelMat=mat(0x080b10,.8);for(let x of [-1,1])for(let z of [-1.15,1.15]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.37,.37,.22,16),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.38,z);g.add(w);}
+ const head=glow(0xbceaff,3.5);for(let x of [-.62,.62]){const h=new THREE.Mesh(new THREE.BoxGeometry(.38,.13,.06),head);h.position.set(x,.73,1.82);g.add(h);const r=new THREE.Mesh(new THREE.BoxGeometry(.35,.13,.06),redMat);r.position.set(x,.73,-1.82);g.add(r);}
+ return g;
+}
+const player=makeCar(0x087fd0);player.position.set(0,0,3);scene.add(player);
+const traffic=[];function spawnTraffic(z){const c=makeCar([0xffb12b,0xb32cff,0xe8edf4,0x19c98a][Math.floor(Math.random()*4)]);c.scale.setScalar(.9);c.position.set([-4.5,-1.5,1.5,4.5][Math.floor(Math.random()*4)],0,z);scene.add(c);traffic.push(c);}
+for(let i=0;i<7;i++)spawnTraffic(-30-i*29);
+const rainCount=1700,rainGeo=new THREE.BufferGeometry(),rainPos=new Float32Array(rainCount*3);for(let i=0;i<rainCount;i++){rainPos[i*3]=(Math.random()-.5)*34;rainPos[i*3+1]=Math.random()*20;rainPos[i*3+2]=(Math.random()-.5)*170-25;}rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0x9edbff,size:.065,transparent:true,opacity:.65}));scene.add(rain);
+// Lightweight screen-space streak/refraction layer for rain on the virtual lens.
+const rainOverlay=document.createElement('canvas');rainOverlay.width=innerWidth;rainOverlay.height=innerHeight;rainOverlay.style.cssText='position:fixed;inset:0;pointer-events:none;opacity:.25';document.body.appendChild(rainOverlay);const rc=rainOverlay.getContext('2d');
+const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+let ssao,ssr;function setupPost(){composer.passes=[new RenderPass(scene,camera)];ssao=new SSAOPass(scene,camera,Math.max(1,innerWidth/2),Math.max(1,innerHeight/2));ssao.kernelRadius=10;ssao.minDistance=.002;ssao.maxDistance=.12;composer.addPass(ssao);ssr=new SSRPass({renderer,scene,camera,width:Math.max(1,innerWidth/2),height:Math.max(1,innerHeight/2),groundReflector:null,selects:null});ssr.opacity=.28;ssr.maxDistance=22;ssr.thickness=.018;composer.addPass(ssr);composer.addPass(new OutputPass());}
+let high=true;setupPost();
+const motionShader={uniforms:{tDiffuse:{value:null},strength:{value:.22},resolution:{value:new THREE.Vector2(innerWidth,innerHeight)}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D tDiffuse;uniform float strength;uniform vec2 resolution;varying vec2 vUv;void main(){vec4 c=vec4(0.);for(int i=0;i<5;i++){float f=float(i-2);c+=texture2D(tDiffuse,vUv+vec2(0.,f*strength/resolution.y));}gl_FragColor=c/5.;}`};
+const motion=new ShaderPass(motionShader);composer.addPass(motion);
+let speed=0,dist=0,steer=0,gas=false,brake=false,game=false,last=performance.now(),shake=0;
+const $=id=>document.getElementById(id);
+function hold(id,down,up){const e=$(id);e.addEventListener('pointerdown',ev=>{ev.preventDefault();down();e.setPointerCapture(ev.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>e.addEventListener(n,up));}
+hold('left',()=>steer=-1,()=>{if(steer<0)steer=0});hold('right',()=>steer=1,()=>{if(steer>0)steer=0});hold('gas',()=>gas=true,()=>gas=false);hold('brake',()=>brake=true,()=>brake=false);
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+$('go').onclick=()=>{$('start').style.display='none';game=true;last=performance.now();};
+$('quality').onclick=()=>{high=!high;$('quality').textContent='QUALITY: '+(high?'HIGH':'LITE');renderer.setPixelRatio(Math.min(devicePixelRatio,high?1.5:1));renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);ssao.enabled=high;ssr.enabled=high;motion.uniforms.strength.value=high?.22:.08;};
+function drawRain(){rc.clearRect(0,0,rainOverlay.width,rainOverlay.height);for(let i=0;i<45;i++){let x=(Math.sin(performance.now()*.0003+i*12)*.5+.5)*rainOverlay.width,y=(i*137+performance.now()*.16)%rainOverlay.height;rc.strokeStyle='rgba(180,225,255,.23)';rc.lineWidth=1.4;rc.beginPath();rc.moveTo(x,y);rc.quadraticCurveTo(x-5,y+9,x-3,y+17);rc.stroke();}}
+function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-last)/1000,.04);last=now;
+ if(game){const kL=keys.arrowleft||keys.a,kR=keys.arrowright||keys.d,kG=keys.arrowup||keys.w,kB=keys.arrowdown||keys.s;let s=steer||((kL?-1:0)+(kR?1:0));let accelerating=gas||kG, braking=brake||kB;
+ speed=THREE.MathUtils.damp(speed,accelerating?230:braking?35:115,accelerating?1.1:braking?3:0.5,dt);if(braking)speed=Math.max(0,speed-100*dt);
+ player.position.x=THREE.MathUtils.clamp(player.position.x+s*7*dt,-5.4,5.4);player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-s*.12,5,dt);dist+=speed*dt/3600;
+ traffic.forEach((c,i)=>{c.position.z+=speed*dt*.19+dt*5;if(c.position.z>12){c.position.z=-190-Math.random()*80;c.position.x=[-4.5,-1.5,1.5,4.5][Math.floor(Math.random()*4)];}if(Math.abs(c.position.z-player.position.z)<2.5&&Math.abs(c.position.x-player.position.x)<1.55){speed=Math.max(25,speed-95*dt);shake=.2;}});
+ shake=Math.max(0,shake-dt);camera.position.x=THREE.MathUtils.damp(camera.position.x,player.position.x*.38,3,dt)+(Math.random()-.5)*shake;camera.position.y=4.3+Math.sin(now*.004)*.035;camera.lookAt(player.position.x*.22,.6,-9);
+ $('speed').innerHTML=String(Math.round(speed)).padStart(3,'0')+' <small>KM/H</small>';$('distance').textContent=dist.toFixed(2)+' km';
+ rain.position.z+=speed*dt*.08;if(rain.position.z>10)rain.position.z=-25;
+ motion.uniforms.strength.value=high?THREE.MathUtils.clamp(speed/1000,.04,.3):.07;
+ }
+ const p=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){p.array[i*3+1]-=dt*19;if(p.array[i*3+1]<0)p.array[i*3+1]=20;}p.needsUpdate=true;
+ drawRain();composer.render();
+}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);motion.uniforms.resolution.value.set(innerWidth,innerHeight);rainOverlay.width=innerWidth;rainOverlay.height=innerHeight;});
+</script></body></html>
